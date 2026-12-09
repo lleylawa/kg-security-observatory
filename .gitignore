@@ -218,3 +218,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Frontend dependencies
+node_modules/
+
+# Frontend build
+frontend/dist/
+frontend/dist-ssr/
+
+# Frontend environment variables
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Frontend logs
+npm-debug.log*
