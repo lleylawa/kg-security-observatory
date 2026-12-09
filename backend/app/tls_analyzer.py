@@ -1,53 +1,62 @@
-import certifi
+
 import socket
 import ssl
+import certifi
+
 from datetime import datetime, timezone
 
 
 def analyze_tls(hostname):
+    result = {
+        "hostname": hostname,
+        "certificate_valid": None,
+        "tls_version": None,
+        "expiry_date": None,
+        "days_remaining": None,
+        "error_message": None
+    }
+
     context = ssl.create_default_context(
-    cafile=certifi.where()
-)
+        cafile=certifi.where()
+    )
 
     try:
         with socket.create_connection(
-            (hostname, 443), timeout=5
+            (hostname, 443),
+            timeout=5
         ) as sock:
 
             with context.wrap_socket(
-                sock, server_hostname=hostname
-            ) as secure_sock:
+                sock,
+                server_hostname=hostname
+            ) as tls_socket:
 
-                certificate = secure_sock.getpeercert()
-                tls_version = secure_sock.version()
-
-                expiry_string = certificate["notAfter"]
+                certificate = tls_socket.getpeercert()
 
                 expiry_timestamp = ssl.cert_time_to_seconds(
-                    expiry_string
+                    certificate["notAfter"]
                 )
 
                 expiry_date = datetime.fromtimestamp(
-                    expiry_timestamp, tz=timezone.utc
+                    expiry_timestamp,
+                    tz=timezone.utc
                 )
 
-                current_date = datetime.now(timezone.utc)
+                now = datetime.now(timezone.utc)
 
-                days_remaining = (
-                    expiry_date - current_date
-                ).days
-
-                return {
-                    "hostname": hostname,
+                result.update({
                     "certificate_valid": True,
-                    "tls_version": tls_version,
+                    "tls_version": tls_socket.version(),
                     "expiry_date": expiry_date.isoformat(),
-                    "days_remaining": days_remaining
-                }
+                    "days_remaining": (expiry_date - now).days
+                })
 
-    except (ssl.SSLError, OSError, ValueError, KeyError) as error:
-        return {
-            "hostname": hostname,
-            "certificate_valid": False,
-            "error": str(error)
-        }
+    except ssl.SSLCertVerificationError as error:
+        result["certificate_valid"] = False
+        result["error_message"] = str(error)
+
+    except (OSError, ValueError, KeyError) as error:
+        result["certificate_valid"] = None
+        result["error_message"] = str(error)
+
+    return result
